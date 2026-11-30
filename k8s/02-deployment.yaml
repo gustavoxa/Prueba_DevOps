@@ -1,0 +1,85 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: devops-prueba-tecnica-web
+  namespace: business-apps
+  labels:
+    app: devops-prueba-tecnica-web
+    app.kubernetes.io/name: devops-prueba-tecnica-web
+    app.kubernetes.io/part-of: devops-prueba-tecnica
+    environment: pre-produccion
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: devops-prueba-tecnica-web
+  template:
+    metadata:
+      labels:
+        app: devops-prueba-tecnica-web
+        app.kubernetes.io/name: devops-prueba-tecnica-web
+        environment: pre-produccion
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: web
+          image: devops_prueba_tecnica:latest-preprod
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            runAsNonRoot: true
+            runAsUser: 10001
+            capabilities:
+              drop:
+                - ALL
+          envFrom:
+            - secretRef:
+                name: devops-prueba-tecnica-env
+          env:
+            - name: DATABASE_NAME
+              value: /app/data/db.sqlite3
+          volumeMounts:
+            - name: sqlite-data
+              mountPath: /app/data
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+          readinessProbe:
+            httpGet:
+              path: /health/
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health/
+              port: 8000
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+      volumes:
+        - name: sqlite-data
+          persistentVolumeClaim:
+            claimName: devops-prueba-sqlite-pvc

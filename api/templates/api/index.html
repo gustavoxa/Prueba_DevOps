@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Users API Console — DevOps Prueba Técnica</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --err: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 2rem 1rem;
+    }
+
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      display: grid;
+      gap: 1.25rem;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 1rem;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.4rem;
+    }
+
+    .badge {
+      padding: 0.35rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      background: #0b2538;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .badge.ok {
+      color: var(--ok);
+      border-color: rgba(34, 197, 94, 0.4);
+    }
+
+    .badge.err {
+      color: var(--err);
+      border-color: rgba(239, 68, 68, 0.4);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 1.25rem;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem;
+    }
+
+    .card h2 {
+      margin: 0 0 0.85rem;
+      font-size: 1.05rem;
+      color: var(--accent);
+    }
+
+    label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 0.3rem;
+    }
+
+    input {
+      width: 100%;
+      padding: 0.55rem 0.75rem;
+      margin-bottom: 0.8rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+
+    button {
+      background: var(--accent);
+      color: #0f172a;
+      border: none;
+      border-radius: 6px;
+      padding: 0.6rem 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+
+    button.secondary {
+      background: #334155;
+      color: var(--text);
+    }
+
+    button:hover {
+      opacity: 0.92;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 0.75rem;
+      font-size: 0.92rem;
+    }
+
+    th,
+    td {
+      text-align: left;
+      padding: 0.55rem 0.6rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    pre {
+      background: #0b1120;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.85rem;
+      overflow-x: auto;
+      font-size: 0.85rem;
+      margin: 0.75rem 0 0;
+      color: #e2e8f0;
+    }
+
+    .row-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .status-line {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 0.5rem;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Users API Console</h1>
+        <small style="color: var(--muted);">Consume <code>/api/users/</code> y
+          <code>/api/users/&lt;id&gt;/</code></small>
+      </div>
+      <span id="healthBadge" class="badge">Verificando /health/...</span>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <h2>Crear Usuario (POST /api/users/)</h2>
+        <form id="createForm">
+          {% csrf_token %}
+          <label for="dniInput">DNI (máx. 13)</label>
+          <input id="dniInput" name="dni" maxlength="13" required placeholder="09876543210" />
+          <label for="nameInput">Nombre (máx. 30)</label>
+          <input id="nameInput" name="name" maxlength="30" required placeholder="Test1" />
+          <button type="submit">Crear Usuario</button>
+        </form>
+        <div id="createStatus" class="status-line"></div>
+      </section>
+
+      <section class="card">
+        <h2>Consultar por ID (GET /api/users/&lt;id&gt;/)</h2>
+        <form id="searchForm">
+          <label for="userIdInput">ID de Usuario</label>
+          <input id="userIdInput" type="number" min="1" required placeholder="1" />
+          <button type="submit">Buscar Usuario</button>
+        </form>
+        <div id="searchStatus" class="status-line"></div>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="row-head">
+        <h2 style="margin: 0;">Listado de Usuarios (GET /api/users/)</h2>
+        <button id="refreshBtn" type="button" class="secondary">Refrescar</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>DNI</th>
+            <th>Nombre</th>
+          </tr>
+        </thead>
+        <tbody id="usersTableBody">
+          <tr>
+            <td colspan="3" style="color: var(--muted);">Cargando...</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>Última Respuesta JSON de la API</h2>
+      <pre id="rawOutput">{}</pre>
+    </section>
+
+    <footer style="text-align: center; color: var(--muted); font-size: 0.85rem; padding-top: 0.5rem; border-top: 1px solid var(--border);">
+      Desarrollado por Gustavo Aconda
+    </footer>
+  </div>
+
+  <script>
+    const rawOutput = document.getElementById("rawOutput");
+    const usersTableBody = document.getElementById("usersTableBody");
+    const createStatus = document.getElementById("createStatus");
+    const searchStatus = document.getElementById("searchStatus");
+    const healthBadge = document.getElementById("healthBadge");
+
+    function getCsrfToken() {
+      const input = document.querySelector('input[name="csrfmiddlewaretoken"]');
+      return input ? input.value : "";
+    }
+
+    function showJson(endpoint, status, data) {
+      rawOutput.textContent = JSON.stringify({ endpoint, status, data }, null, 2);
+    }
+
+    async function checkHealth() {
+      try {
+        const res = await fetch("/health/");
+        const data = await res.json();
+        healthBadge.textContent = `Health: ${res.status} (${data.status})`;
+        healthBadge.className = res.ok ? "badge ok" : "badge err";
+      } catch (err) {
+        healthBadge.textContent = "Health: Sin conexión";
+        healthBadge.className = "badge err";
+      }
+    }
+
+    async function loadUsers() {
+      const res = await fetch("/api/users/");
+      const data = await res.json();
+      showJson("GET /api/users/", res.status, data);
+      if (!Array.isArray(data) || data.length === 0) {
+        usersTableBody.innerHTML = '<tr><td colspan="3" style="color: var(--muted);">Sin usuarios registrados.</td></tr>';
+        return;
+      }
+      usersTableBody.innerHTML = data.map(
+        (u) => `<tr><td>${u.id}</td><td>${u.dni}</td><td>${u.name}</td></tr>`
+      ).join("");
+    }
+
+    document.getElementById("createForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const dni = document.getElementById("dniInput").value.trim();
+      const name = document.getElementById("nameInput").value.trim();
+      const res = await fetch("/api/users/", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": getCsrfToken(),
+        },
+        body: JSON.stringify({ dni, name }),
+      });
+      const data = await res.json();
+      showJson("POST /api/users/", res.status, data);
+      createStatus.textContent = res.ok
+        ? `Creado correctamente (HTTP ${res.status})`
+        : `Error HTTP ${res.status}: ${JSON.stringify(data)}`;
+      if (res.ok) {
+        e.target.reset();
+        await loadUsers();
+      }
+    });
+
+    document.getElementById("searchForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = document.getElementById("userIdInput").value.trim();
+      const res = await fetch(`/api/users/${id}/`);
+      const data = await res.json();
+      showJson(`GET /api/users/${id}/`, res.status, data);
+      searchStatus.textContent = res.ok
+        ? `Encontrado: ${data.name} (DNI: ${data.dni})`
+        : `HTTP ${res.status}: ${data.detail || "No encontrado"}`;
+    });
+
+    document.getElementById("refreshBtn").addEventListener("click", loadUsers);
+
+    checkHealth();
+    loadUsers();
+  </script>
+</body>
+
+</html>
